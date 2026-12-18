@@ -1,0 +1,36 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "Elf64 bindsNow any-wins over duplicate DT_FLAGS (8 then 0): GOT[1] accepted though glibc binds lazily",
+  "claim": "Theorem ElfBindsNowDuplicateFlags.result (Lean 4.36.0, pinned leanVM@1dc254984ed1 Bridge.Elf.Binary.Elf64, no dependencies) gives a concrete 752-byte ET_EXEC+PT_INTERP ELF64 witness, stated baseline-only over parse/File: parse succeeds, eType is ET_EXEC, a PT_INTERP header is present, PT_LOAD segments are page-disjoint, and the dynamic table is exactly [(DT_PLTGOT,0x401210),(DT_JMPREL,0x4001f8),(DT_PLTRELSZ,24),(DT_PLTREL,DT_RELA),(DT_SYMTAB,0x4001a0),(DT_STRTAB,0x4001d0),(DT_STRSZ,5),(DT_HASH,0x4001e0),(DT_FLAGS,8),(DT_FLAGS,0)] with a valid JUMP_SLOT relocation at GOT[3] and none touching GOT[1]. The pinned verifier reports bindsNow = true (any DT_FLAGS entry with DF_BIND_NOW wins), hence lazyBindWords = [], runsWithoutLoader = false, and resolveGotSlot 0x401218 returns the file word 0x400100 at GOT[1] in a writable PT_GNU_RELRO page. glibc instead keeps the last DT_FLAGS value (0), binds lazily, and writes GOT[1]/GOT[2] itself with no relocation record, so the accepted GOT[1] value is overwritten by the real loader before the program runs: an unsafe-accept divergence at the supported parse/resolveGotSlot entry points.",
+  "novelty": "Prior-art search over 3,252 verified-ethereum PRs (open+merged+closed-unmerged, refreshed 2026-12-18) found no bindsNow/DT_FLAGS duplicate-entry result; the closest open Elf64 defects are #3254 (inRelro Nat overflow) and #3251 (relaWidth IRELATIVE whitelist), different root defects in different functions. The new step is the any-wins versus glibc last-wins interpretation divergence for duplicate DT_FLAGS, witnessed end-to-end through parse, bindsNow, lazyBindWords and resolveGotSlot on one loader-shaped ET_EXEC+PT_INTERP file with no other malformed field.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/3254",
+      "relationship": "Open Elf64 defect on File.inRelro Nat overflow accepting a wrapping PT_GNU_RELRO. Same Elf64 module and GOT/RELRO theme, but a different root defect (overflow arithmetic) and no DT_FLAGS/bindsNow content."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/verified-ethereum/pull/3251",
+      "relationship": "Open Elf64 defect on relaWidth whitelisting IRELATIVE relocations. Same module, different function and root defect; no duplicate dynamic-entry interpretation content."
+    }
+  ],
+  "research_direction": "Wave 2 leanVM Elf.* bug-hunt: Elf64 loader-interpretation divergences at parse/resolveGotSlot",
+  "provenance": {
+    "mode": "extension",
+    "sources": [],
+    "discovery_basis": "Read File.bindsNow in the pinned Elf64 parser: it scans all dynamic entries with List.any, so any DT_FLAGS entry carrying DF_BIND_NOW forces immediate binding. glibc's loader assigns DT_FLAGS in order, so the last entry wins. A duplicate DT_FLAGS table (8 then 0) therefore splits the two interpretations; the witness was built as a minimal ET_EXEC+PT_INTERP file with a valid JUMP_SLOT at GOT[3], page-disjoint loads and GOT[1] inside PT_GNU_RELRO, then checked by evaluation and kernel decide."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/elf64-bindsnow-duplicate-dt-flags-got1.json",
+    "reproduce": "Run pnp check research/submissions/elf64-bindsnow-duplicate-dt-flags-got1.json --lean on the pinned verifier (protocol 49f86aba, leanVM@1dc254984ed1). Selected theorem: ElfBindsNowDuplicateFlags.result (no dependencies; axioms propext, Classical.choice, Quot.sound; proof by kernel decide on the concrete 752-byte witness)."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x49b84407d6a9a2434cc02b19811e5e8f16f93cad",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Identified the any-wins versus last-wins DT_FLAGS interpretation divergence in the pinned Elf64 parser, built the minimal ET_EXEC+PT_INTERP witness, and formalized the parse/bindsNow/lazyBindWords/resolveGotSlot counterexample in Lean. Work done by an AI coding agent (Muse) operated by the account holder."
+  },
+  "limitations": "Duplicate DT_FLAGS is not specified by the gABI; the claim is framed as a divergence between the verifier's interpretation of a loader-accepted input and glibc's last-wins reading, not as a gABI-valid ELF. Only the DT_FLAGS duplicate is used; DT_FLAGS_1/DT_BIND_NOW duplicates and musl behaviour are not claimed. The witness is x86-64 ET_EXEC with PT_INTERP; no upstream issue or PR was opened (red-line rule)."
+}
